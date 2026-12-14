@@ -62,3 +62,21 @@ We also save the complete mission timeseries of the ADCP bins nearest to
 the glider, in the glider coordinate system 
 
 
+
+# Tests
+
+The tests use MATLAB's unit test framework (no toolboxes needed). From the top directory:
+
+    make test                  # or: matlab -batch "addpath('tests'); run_tests"
+    make test MATLAB=/Applications/MATLAB_R2023b.app/bin/matlab
+
+`tests/results/` then holds the results (JUnit XML) and a code coverage report of `utils/`
+(`coverage/index.html`, and `coverage.xml` in Cobertura format). The tests also run on GitHub on every push.
+
+- `tests/unit/` - the helper functions, against values worked out by hand.
+- `tests/degenerate/` - what the processing does today when a dive's input is missing or broken (no raw
+  files, a broken `ad2cp.dao`, a netCDF file without the flight model, ...). Some of these are crashes: a
+  later fix shows up as one of these tests to update.
+- `tests/tools/` - test helpers, and the stage capture: `reference_dive.m` runs a dive through the
+  processing as `ad2cp_matlab_processing.m` does and saves each stage's output; `make_goldens.m` runs it on
+  the example dives.
