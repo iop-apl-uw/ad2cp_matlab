@@ -35,7 +35,8 @@ classdef TestStages < Ad2cpTestCase
   % Tolerances (measured, 2026-12-15, adcp's reference build): R2023b reproduces its own goldens exactly; a
   % release change (R2023b -> R2026b, OpenBLAS -> Accelerate) moved double arithmetic by ~1e-15, the inverses
   % by ~1e-13 (realtime) and ~1e-7 (raw - carried from its single-precision input), and single precision by
-  % its last bit (4.8e-7 m/s). The tolerances below leave room for that, so another CPU or BLAS (CI) passes,
+  % its last bit (4.8e-7 m/s). GitHub's x86_64 runner (MKL) moves the raw velocities by up to 9.5e-7 - a
+  % single-precision last bit, in values stored as double: raw_load and raw_clean use the single tolerance. The tolerances below leave room for that, so another CPU or BLAS (CI) passes,
   % while any change to the processing - at least ~1e-5 in what the drops change - fails.
 
   properties (ClassSetupParameter)
@@ -95,7 +96,9 @@ classdef TestStages < Ad2cpTestCase
       % Per stage and class: |actual - golden| <= atol + rtol * |golden|
       t.double = struct('rtol', 1e-10, 'atol', 1e-12);
       t.single = struct('rtol', 8 * eps('single'), 'atol', 1e-6);
-      if strcmp(stage, 'realtime_inverse')
+      if any(strcmp(stage, {'raw_load', 'raw_clean'}))
+        t.double = t.single;  % stored as double, computed in single precision (the rotations): its last bit
+      elseif strcmp(stage, 'realtime_inverse')
         t.double = struct('rtol', 1e-9, 'atol', 1e-9);       % solver rounding
       elseif strcmp(stage, 'raw_inverse')
         t.double = struct('rtol', 1e-6, 'atol', 1e-6);       % single-precision input, carried through
