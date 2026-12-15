@@ -125,11 +125,11 @@ for ii = 1:nvars % Get data
     elseif strcmp(name(7:end),'velZ')
       adcp_realtime.W=data_tmp;
     elseif strcmp(name(7:end),'soundspeed')
-      adcp_realtime.Svel=data_tmp/10;
+      adcp_realtime.svel=data_tmp/10;
     elseif strcmp(name(7:end),'time')
       adcp_realtime.time=transpose(data_tmp);
     else
-      adcp_realtime.(name(7:end))=transpose(data_tmp);
+      adcp_realtime.(lower(name(7:end)))=transpose(data_tmp);
     end
 
 
@@ -148,6 +148,8 @@ for n=1:length(names)
     end
   end
 end
+
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -244,10 +246,10 @@ if ~isempty(adcp_realtime)
       adcp_realtime.TiltFactor_ad2cp =  cos(pi*(adcp_realtime.pitch-sign(adcp_realtime.pitch)*17.4)/180).*cos(pi*adcp_realtime.roll/180);
     end
     % in 2019, missing fields
-    if ~isfield(adcp_realtime,'cellSize')
-      adcp_realtime.Range=double(adcp_raw.Range);
+    if ~isfield(adcp_realtime,'cellsize')
+      adcp_realtime.range=double(adcp_raw.Range);
     else
-      adcp_realtime.Range = (1:size(adcp_realtime.U,1))'*adcp_realtime.cellSize/1000+adcp_realtime.blanking/100;
+      adcp_realtime.range = (1:size(adcp_realtime.U,1))'*adcp_realtime.cellsize/1000+adcp_realtime.blanking/100;
     end
 
     % Real-time onboard processing does not include the magnetic declination
@@ -257,7 +259,7 @@ if ~isempty(adcp_realtime)
 
 
     %%%%%%%%%%%%%
-    % Inverse transformation to get the velocities in instrument frame...
+    % Inverse transformation to get the velocities in instrument frame.
     clear B
     B.VelENU(:,:,1)=adcp_realtime.U;
     B.VelENU(:,:,2)=adcp_realtime.V;

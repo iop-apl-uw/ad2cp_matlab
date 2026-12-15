@@ -38,7 +38,7 @@ function reference_dive(fixture, testdata_dir, out_dir, commit)
 %   out_dir      - where <label>_<stage>.mat are written
 %   commit       - the ad2cp_matlab commit, as reference_commit returns it
 %
-% The steps follow ad2cp_matlab_processing.m; only the saves are added. The raw stages run when the raw
+% The steps follow ad2cp_matlab_processing.m and ad2cp_matlab_adcp_data.m; only the saves are added. The raw stages run when the raw
 % directory holds sc<dive>*/ad2cp.dao. This copies the processing's internals, so it changes when they do.
 [sg, mission, dive, in_dir, up_looking, max_z] = fixture{:};
 if iscell(in_dir)
@@ -72,7 +72,7 @@ weights_in = weights;
 save_stage = @(stage, vars) save_vars(fullfile(out_dir, [label, '_', stage, '.mat']), vars, ...
                                       ref_info, param_in, weights_in);
 
-%% From here on, ad2cp_matlab_processing.m with the saves added
+%% From here on, ad2cp_matlab_adcp_data.m and ad2cp_matlab_processing.m with the saves added
 
 [glider, gps, adcp_realtime] = ad2cp_matlab_files(dive, param);
 if ~isfield(glider, 'ctd_time')
@@ -88,10 +88,7 @@ if ~isempty(adcp_realtime) && size(adcp_realtime.U, 2) == 0
   adcp_realtime = [];
 end
 
-param.Mag_Dec = glider.magnetic_variation;
-param.time_limits = [min(gps.time) max(gps.time)];
-param.lat0 = mean(glider.log_gps_lat);
-param.dive = dive;
+param.time_limits = [min(gps.time) max(gps.time)]; % adcp_data sets only this before the raw load (2026)
 if ~isempty(adcp_realtime)
   save_stage('realtime_clean', struct('adcp_realtime', adcp_realtime, 'param', param));
 end
@@ -137,6 +134,12 @@ end
 if ~isempty(adcp_raw)
   save_stage('raw_clean', struct('adcp_raw', adcp_raw));
 end
+
+% ad2cp_matlab_processing.m, after ad2cp_matlab_adcp_data
+param.Mag_Dec = glider.magnetic_variation;
+param.time_limits = [min(gps.time) max(gps.time)];
+param.lat0 = mean(glider.log_gps_lat);
+param.dive = dive;
 
 if ~isempty(adcp_realtime) && size(adcp_realtime.U, 2) > 2
   [ad2cp_inv, param, variables_for_plots] = ad2cp_matlab_inverse(adcp_realtime, gps, glider, weights, param);

@@ -201,20 +201,20 @@ adcp.A = aA;
 adcp.Ux = aUx;
 adcp.Uy = aUy;
 adcp.Uz = aUz;
-adcp.Heading = aHeading;
-adcp.Pitch = aPitch;
-adcp.Roll = aRoll;
-adcp.Svel = aSvel;
+adcp.heading = aHeading;
+adcp.pitch = aPitch;
+adcp.roll = aRoll;
+adcp.svel = aSvel;
 if exist('A','var')
-  adcp.Range = A.Range;
-  adcp.CellSize = A.CellSize;
+  adcp.range = A.Range;
+  adcp.cellsize = A.CellSize;
 else
-  adcp.Range = [];
-  adcp.CellSize = [];
+  adcp.range = [];
+  adcp.cellsize = [];
 end
 
 % AD2CP Tilt factor : Nortek ad2cp is optimized for pitch of 17.4 degrees
-adcp.TiltFactor_ad2cp =  cos(pi*(adcp.Pitch-sign(adcp.Pitch)*17.4)/180).*cos(pi*adcp.Roll/180);
+adcp.TiltFactor_ad2cp =  cos(pi*(adcp.pitch-sign(adcp.pitch)*17.4)/180).*cos(pi*adcp.roll/180);
 
 
 % Tilt factor should be negative if downlooking (by definition). 

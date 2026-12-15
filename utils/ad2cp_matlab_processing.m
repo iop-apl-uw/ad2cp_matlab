@@ -54,29 +54,9 @@ function[adcp_inv_realtime, adcp_inv_raw, glider, param]=ad2cp_matlab_processing
 adcp_inv_raw = [];
 adcp_inv_realtime = [];
 
-% Read the glider data, including ADCP data
-[glider,gps,adcp_realtime]=ad2cp_matlab_files(dive, param);
-
-% Check if we have CTD data. 
-if ~isfield(glider,'ctd_time')
-  return
-end
-
-glider.gps = gps;
-% Clean the data
-if ~isempty(adcp_realtime)
-  adcp_realtime = ad2cp_matlab_clean_adcp(adcp_realtime,glider,param);
-end
-
-% if no good profiles, empty the whole structure
-if ~isempty(adcp_realtime)
-if size(adcp_realtime.U,2)==0
-  adcp_realtime = [];
-  fprintf(' no data in realtime file \r')
-  fprintf(['   dive ',num2str(dive,'%0.4i')])
-end
-end
-
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Get the glider and ADCP data
+[glider,gps,adcp_realtime,adcp_raw]=ad2cp_matlab_adcp_data(dive,param);
 
 % A few parameters... (for this dive)
 param.Mag_Dec = glider.magnetic_variation;
@@ -84,48 +64,13 @@ param.time_limits = [min(gps.time) max(gps.time)];
 param.lat0 = mean(glider.log_gps_lat);
 param.dive = dive;
 
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% RAW DATA
-if param.process_realtime_raw(2) % if we are even looking
-
-if exist(param.dir_data_adcp,'dir')
-  ADCP_file = [param.dir_data_adcp,'sc%04d*/ad2cp.dao'];
-
-  % list the ADCP files
-  fn_a = expand_wildcard( sprintf(ADCP_file,mod(dive,1e4)));
-
-  % load the files, using the glider heading, pitch, and roll...
-  adcp_raw = ad2cp_matlab_load_raw(fn_a, param, glider);
-
- % Check the content
-  if isempty(adcp_raw.U)
-    fprintf(' no raw data file \r')
-    fprintf(['   dive ',num2str(dive,'%0.4i')])
-    adcp_raw=[];
-  else
-    % Clean the ADCP data (and use glider for depth, instead of ADCP pressure).
-    adcp_raw=ad2cp_matlab_clean_adcp(adcp_raw,glider,param);
-  end
-else 
-  fprintf(' no raw data file \r')
-  fprintf(['   dive ',num2str(dive,'%0.4i')])
-  adcp_raw=[];
-end
-else
-  adcp_raw=[];
+% Check if we have CTD data. 
+if ~isfield(glider,'ctd_time')
+  return
 end
 
-% if no good profiles, empty the whole structure
-if ~isempty(adcp_raw)
-if size(adcp_raw.U,2)==0
-  adcp_raw = [];
-  fprintf(' no data in raw file \r')
-  fprintf(['   dive ',num2str(dive,'%0.4i')])
-end
-end
 
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% INVERSE for REAL-TIME data
 if ~isempty(adcp_realtime)
   if param.process_realtime_raw(1)==1  % flag for realtime processing

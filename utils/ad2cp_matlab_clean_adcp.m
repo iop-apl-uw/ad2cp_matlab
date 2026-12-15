@@ -39,16 +39,16 @@ adcp.W0 = adcp.W;
 if param.use_glider_pressure
   adcp.Z0 = interp1(glider.time, glider.ctd_depth, adcp.time);
   adcp.Z0(isnan(adcp.Z0))=0;
-  adcp.Z = adcp.Z0 - adcp.Range.*adcp.TiltFactor; % If the ADCP is downlooking, TiltFactor should be negative. 
+  adcp.Z = adcp.Z0 - adcp.range.*adcp.TiltFactor; % If the ADCP is downlooking, TiltFactor should be negative. 
 end
 
 % fix soundspeed
-if isfield(adcp,'Svel') && isfield(glider,'sound_velocity')
+if isfield(adcp,'svel') && isfield(glider,'sound_velocity')
   ii = find(isfinite(glider.sound_velocity));
   Svel = interp1(glider.time(ii),glider.sound_velocity(ii),adcp.time); Svel(isnan(Svel))=median(Svel,'omitnan');
-  adcp.U = adcp.U.*(Svel./adcp.Svel);
-  adcp.V = adcp.V.*(Svel./adcp.Svel);
-  adcp.W = adcp.W.*(Svel./adcp.Svel);
+  adcp.U = adcp.U.*(Svel./adcp.svel);
+  adcp.V = adcp.V.*(Svel./adcp.svel);
+  adcp.W = adcp.W.*(Svel./adcp.svel);
 end
 
 % trim range bins

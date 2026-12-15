@@ -143,11 +143,10 @@ classdef TestDegenerateInputs < Ad2cpTestCase
     end
 
     function no_ctd(tc)
-      % No ctd_time: ad2cp_matlab_processing returns before doing anything
+      % No ctd_time: ad2cp_matlab_files returns no GPS, and ad2cp_matlab_adcp_data uses gps.time before
+      % ad2cp_matlab_processing's ctd_time check (until 2026 the check came first and both results were empty)
       tc.drop_variables({'ctd_time'});
-      [inv_realtime, inv_raw] = tc.run_dive();
-      tc.verifyEmpty(inv_realtime);
-      tc.verifyEmpty(inv_raw);
+      tc.verifyError(@() tc.run_dive(), 'MATLAB:structRefFromNonStruct');
     end
 
     function no_flight_model(tc)

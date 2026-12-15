@@ -119,15 +119,30 @@ dives_to_do =275; % dive to process (leave empty for all dives in param.dir_prof
 % param.dir_data_adcp = [dir_ADCP_data,'sg',num2str(param.sg),'_',param.MISSION,'/scicon/'];
 % dives_to_do =97; % dive to process 
 
+% EXAMPLE real-time
+param.sg = 196;  
+param.MISSION = 'RIOT_Mar26';
+param.dir_profiles = ['./data_example/sg',num2str(param.sg),'_',param.MISSION,'/profiles/'];
+param.dir_data_adcp = ['./data_example/sg',num2str(param.sg),'_',param.MISSION,'/scicon/'];
+dives_to_do =9; % dive to process (leave empty for all dives in param.dir_profiles) 
+param.process_realtime_raw = [1 0];
 
 % Vertical grid of the ADCP ocean solution
 param.max_z = 1000;
 
 % do we want to process, the realtime [1 0], raw [0 1], or both [1 1]?
-param.process_realtime_raw = [1 1];
+if ~isfield(param,'process_realtime_raw')
+  param.process_realtime_raw = [1 1];
+end
 
 % where to save
-dir_save = './data_example/Processed_ADCP/';
+% dir_save = './data_example/Processed_ADCP/';
+
+dir_save = ['./data_example/sg',num2str(param.sg),'_',param.MISSION,'/'];
+if ~exist(dir_save,'dir')
+  mkdir(dir_save)
+end
+
 
 %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % ADCP processing for each dive
