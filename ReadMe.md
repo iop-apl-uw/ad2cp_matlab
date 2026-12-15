@@ -80,3 +80,10 @@ The tests use MATLAB's unit test framework (no toolboxes needed). From the top d
 - `tests/tools/` - test helpers, and the stage capture: `reference_dive.m` runs a dive through the
   processing as `ad2cp_matlab_processing.m` does and saves each stage's output; `make_goldens.m` runs it on
   the example dives.
+- `tests/golden/` - every processing stage of the example dives (`golden_dives.m`), realtime and raw, saved
+  as `<dive>_<stage>.mat`. `TestStages.m` reruns each dive and compares every variable of every stage with
+  them, naming any variable that differs. Each file records the commit, MATLAB release and BLAS it came from.
+  The goldens are made on R2023b; the tolerances allow for another release, CPU or BLAS (rounding), not for a
+  change to the processing. When a change to the results is meant, regenerate them and say why in the commit:
+
+      make goldens MATLAB=/Applications/MATLAB_R2023b.app/bin/matlab

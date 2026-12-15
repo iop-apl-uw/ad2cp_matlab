@@ -50,12 +50,3 @@ for f = golden_dives()'
 end
 end
 
-
-function dives = golden_dives()
-% sg, mission, dive, {profiles, raw} under data_example, up-looking, max_z
-dives = {
-  219, 'SMODE1',            275, {'sg219_SMODE1/profiles', 'sg219_SMODE1/scicon'},                       1, 1000
-  265, 'Shilshole_Jul24',     5, {'sg265_Shilshole_Jul24/profiles', 'sg265_Shilshole_Jul24/scicon'},     0, 1000
-  258, 'Shilshole_05Apr25',   2, {'sg258_Shilshole_05Apr25/profiles', 'sg258_Shilshole_05Apr25/scicon'}, 1, 1000
-};
-end
