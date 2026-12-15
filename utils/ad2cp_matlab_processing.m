@@ -58,16 +58,17 @@ adcp_inv_realtime = [];
 % Get the glider and ADCP data
 [glider,gps,adcp_realtime,adcp_raw]=ad2cp_matlab_adcp_data(dive,param);
 
+% Check if we have CTD data. 
+if ~isfield(glider,'ctd_time')
+  return
+end
+
 % A few parameters... (for this dive)
 param.Mag_Dec = glider.magnetic_variation;
 param.time_limits = [min(gps.time) max(gps.time)];
 param.lat0 = mean(glider.log_gps_lat);
 param.dive = dive;
 
-% Check if we have CTD data. 
-if ~isfield(glider,'ctd_time')
-  return
-end
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -76,6 +77,19 @@ if ~isempty(adcp_realtime)
   if param.process_realtime_raw(1)==1  % flag for realtime processing
     if size(adcp_realtime.U,2)>2       % more than a couple of pings
       [adcp_inv_realtime,param]=ad2cp_matlab_inverse(adcp_realtime,gps,glider,weights,param);
+
+      % For raw data, also save the time series of ADCP measurements closest to the glider
+      % in glider frame of reference
+      iz =1:2;
+      timeseries_adcp.time = adcp_realtime.time;
+      timeseries_adcp.Ux = mean(adcp_realtime.Ux(iz,:),1,'omitnan');
+      timeseries_adcp.Uy = mean(adcp_realtime.Uy(iz,:),1,'omitnan');
+      timeseries_adcp.Uz = mean(adcp_realtime.Uz(iz,:),1,'omitnan');
+
+      timeseries_adcp.speed_ttw_solution = interp1(adcp_inv_realtime.glider_time, sqrt(adcp_inv_realtime.glider_uttw.^2+adcp_inv_realtime.glider_vttw.^2+adcp_inv_realtime.glider_wttw.^2),adcp_realtime.time);
+ 
+      adcp_inv_realtime.timeseries_adcp=timeseries_adcp;
+
     end
   end
 end
@@ -98,5 +112,74 @@ if ~isempty(adcp_raw)
 
   end
 end
+
+%% Track over ground. 
+for pass=1:2
+  if pass==1 & ~isempty(adcp_realtime)
+    adcp_inv = adcp_inv_realtime;
+  elseif pass==2 & ~isempty(adcp_raw)
+    adcp_inv= adcp_inv_raw;
+  else
+    continue
+  end
+  if isempty(adcp_inv)
+    continue
+  end
+  % glider flight model
+  dt = diff(glider.ctd_time');  dt = [dt(1) 0.5*(dt(1:end-1)+dt(2:end)) dt(end)]; % in seconds
+  [~,i0]=min(abs(glider.ctd_time-glider.time0));
+  x_ttw_model = cumsum(glider.model_uttw'.*dt,'omitnan');
+  adcp_inv.x_ttw_model=bindata(glider.ctd_time, transpose(x_ttw_model-x_ttw_model(i0)), adcp_inv.glider_time); % adjust origin to beginning of the dive
+  y_ttw_model = cumsum(glider.model_vttw'.*dt,'omitnan');
+  adcp_inv.y_ttw_model=bindata(glider.ctd_time, transpose(y_ttw_model-y_ttw_model(i0)), adcp_inv.glider_time);; % adjust origin to beginning of the dive
+
+  x_total_model = cumsum((glider.model_uttw'+glider.depth_avg_curr_east).*dt,'omitnan');
+  adcp_inv.x_total_model=bindata(glider.ctd_time, transpose(x_total_model-x_total_model(i0)), adcp_inv.glider_time); % adjust origin to beginning of the dive
+  y_total_model = cumsum((glider.model_vttw'+glider.depth_avg_curr_north).*dt,'omitnan');
+  adcp_inv.y_total_model=bindata(glider.ctd_time, transpose(y_total_model-y_total_model(i0)), adcp_inv.glider_time); % adjust origin to beginning of the dive
+
+
+  % Solution
+  dt = diff(adcp_inv.glider_time);  dt = [dt(1) 0.5*(dt(1:end-1)+dt(2:end)) dt(end)]; % in seconds
+  [~,i0]=min(abs(adcp_inv.glider_time-glider.time0));
+  x_total_solution = cumsum((adcp_inv.glider_uttw+adcp_inv.glider_uocn).*dt,'omitnan');
+  adcp_inv.x_total_solution=x_total_solution-x_total_solution(i0); % adjust origin to beginning of the dive
+  x_ttw_solution = cumsum(adcp_inv.glider_uttw.*dt,'omitnan');
+  adcp_inv.x_ttw_solution=x_ttw_solution-x_ttw_solution(i0); % adjust origin to beginning of the dive
+
+  y_total_solution = cumsum((adcp_inv.glider_vttw+adcp_inv.glider_vocn).*dt,'omitnan');
+  adcp_inv.y_total_solution=y_total_solution-y_total_solution(i0); % adjust origin to beginning of the dive
+  y_ttw_solution = cumsum(adcp_inv.glider_vttw.*dt,'omitnan');
+  adcp_inv.y_ttw_solution=y_ttw_solution-y_ttw_solution(i0); % adjust origin to beginning of the dive
+
+
+  % calculate lat and lon for underwater tracks
+  [~,ii]=min(abs(glider.gps.time-glider.time0));
+  lat0 = imag(glider.gps.LL(ii,1));
+  lon0 = real(glider.gps.LL(ii,1));
+  % degrees per km of latitude
+  dlat = 1/111320;  % [deg/m]
+  % degrees per m of longitude
+  dlon = 1/(111320*cos(lat0*pi/180));  % [deg/km]
+
+  adcp_inv.latitude_model = lat0 + adcp_inv.y_total_model*dlat;
+  adcp_inv.longitude_model = lon0 + adcp_inv.x_total_model*dlon;
+
+  adcp_inv.latitude_solution= lat0 + adcp_inv.y_total_solution*dlat;
+  adcp_inv.longitude_solution = lon0 + adcp_inv.x_total_solution*dlon;
+
+  if pass==1
+    adcp_inv_realtime = adcp_inv;
+  elseif pass==2
+    adcp_inv_raw = adcp_inv;
+  end
+
+end
+
+% remove parameters specific to the dive.
+param=rmfield(param,'Mag_Dec');
+param=rmfield(param,'time_limits');
+param=rmfield(param,'lat0');
+param=rmfield(param,'dive');
 
 

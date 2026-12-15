@@ -25,16 +25,30 @@
 % LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
 % OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-function[data, fileinfo, attributes]=read_netcdf(file_nc, vars, flag)
+function[data, fileinfo, attributes]=read_netcdf(file_nc, vars, flag_double, flag_scaling)
 % Load using Matlab's built-in NETCDF
 %
-% [data, fileinfo, attributes]=read_netcdf(file_nc, vars)
+% [data, fileinfo, attributes]=read_netcdf(file_nc, vars,flag_double, flag_scaling)
 %
+% [data, fileinfo, attributes]=read_netcdf(file_nc, [],flag_double, flag_scaling) for everything
 % Luc Rainville, April 2011
 
+% Do we read all variables?
+if nargin<2
+  flag_read_all = 1;
+else
+  if ~isempty(vars)
+    flag_read_all = 0;
+  else
+    flag_read_all = 1;
+  end
+end
 
 if nargin<3
-  flag = 2;
+  flag_double = 2;
+end
+if nargin<4
+  flag_scaling = 0;
 end
 
 ncid = netcdf.open(file_nc,'NC_NOWRITE');
@@ -74,9 +88,17 @@ for ii = 1:nvars% Get raw data
   [name, ~, ~, natts] = netcdf.inqVar(ncid,ii-1);
   name_label = name;
   name_label(name_label== ' ')='_';
+  
+  % In one CTTD file from Amundsen, the name of a variable contains a '-'
+  name=name(name~='-');
+  name_label=name_label(name_label~='-');
+  
   % Get Variable Attributes
   for jj = 1:natts
     fieldname = netcdf.inqAttName(ncid, ii-1, jj-1);
+    if contains(fieldname,'.') % Some strange attribute fieldname that breaks this code. 
+      continue
+    end
     fieldname_label = fieldname;
     fieldname_label(fieldname_label== ' ')='_';
     if strcmp(fieldname_label(1),'_')
@@ -84,13 +106,13 @@ for ii = 1:nvars% Get raw data
     end
     attributes.(name_label).(fieldname_label) = netcdf.getAtt(ncid, ii-1, fieldname );
   end
-  if nargin>=2
+  if flag_read_all==0
     if sum(strcmp(name_label,vars))==1
       data_tmp = netcdf.getVar(ncid,ii-1);
       if ~ischar(data_tmp)
         data_tmp(data_tmp>1d30)=NaN;
       end
-      if flag==2
+      if flag_double==2
         eval(['data.',name_label,' = double(squeeze(data_tmp));'])
       else
         eval(['data.',name_label,' = squeeze(data_tmp);'])
@@ -103,7 +125,7 @@ for ii = 1:nvars% Get raw data
       data_tmp(data_tmp>1d30)=NaN;
     end
     % data_tmp(data_tmp>1d34)=NaN;
-    if flag==2
+    if flag_double==2
       eval(['data.',name,' = double(squeeze(data_tmp));'])
     else
       eval(['data.',name,' = squeeze(data_tmp);'])
@@ -119,7 +141,6 @@ clear ncid
 % Make FillValue NaN
 names = fieldnames(data);
 for n=1:length(names)
-
   if isfield(attributes,names{n})
     tmp = eval(['attributes.',names{n}]);
     if isfield(tmp,'FillValue')
@@ -128,6 +149,18 @@ for n=1:length(names)
   end
 end
 
+% Scaling factor
+if flag_scaling
+  names = fieldnames(data);
+  for n=1:length(names)
+    if isfield(attributes,names{n})
+      tmp = eval(['attributes.',names{n}]);
+      if isfield(tmp,'scale_factor')
+        data.(names{n})=data.(names{n})*tmp.scale_factor;
+      end
+    end
+  end
+end
 
 % if length(vars)==1
 %   data = eval(['data.',vars{1}]);

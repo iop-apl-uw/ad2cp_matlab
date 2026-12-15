@@ -37,10 +37,10 @@ function[glider,gps,adcp_realtime,adcp_raw]=ad2cp_matlab_adcp_data(dive,param,we
 
 adcp_raw=[];
 
-% % Check if we have CTD data. 
-% if ~isfield(glider,'ctd_time')
-%   return
-% end
+% Check if we have CTD data. If not, go to next dive. 
+if ~isfield(glider,'ctd_time')
+  return
+end
 
 glider.gps = gps;
 % Clean the data

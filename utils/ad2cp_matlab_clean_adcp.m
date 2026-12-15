@@ -122,4 +122,7 @@ for nv = 1:length(names)
   end
 end
 
+% Apply the same filters to Ux and Uy (glider coordinate)
 
+adcp.Ux( isnan(adcp.U)) = NaN;
+adcp.Uy( isnan(adcp.U)) = NaN;

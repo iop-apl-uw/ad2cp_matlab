@@ -32,17 +32,23 @@ function[glider,gps,adcp_realtime]=ad2cp_matlab_files(dive, param)
 %    param.dir_profiles: where all the netcdf profile (p*.nc) are
 %    param.VEHICLE_MODEL: 'gsm' or 'FlightModel'
 %
-% Returns all some of variables that are in the p*.nc
+% Returns some of the variables that are in the p*.nc
 %    - glider.W0:   vertical velocity of glider, from dp/dp
 %    - glider.model_uttw:  horizontal velocity of glider, without DAC in it, in ENU coordinate
 %    - glider.model_vttw:
 %    - glider.model_wttw: glider vertial velocity from model.
-
+%
+%  ... all the adcp_realtime variables (ad2cp fields in the p*.nc files)
 %  ... and the gps fixed before and after the dive
-
+% 
+% Also computes the ADCP data in glider and earth coordinates 
 
 if ~isfield(param,'VEHICLE_MODEL')
   param.VEHICLE_MODEL= 'FlightModel';
+end
+
+if ~isfield(param,'use_glider_compass') % this is used only if the real-time data was averaged in glider coordinates
+  param.use_glider_compass = 1;
 end
 
 fn_g = sprintf('p%d%04d.nc',param.sg,dive);
@@ -113,8 +119,10 @@ for ii = 1:nvars % Get data
 
     %%%%%%%
     % Real-time ADCP data
-    % Jason did the rotation in Earth coordinate.
+    % Before June 2026, Jason did the rotation in Earth coordinate.
+
   elseif contains(name, 'ad2cp_')
+
     % Get Variable data
     data_tmp = netcdf.getVar(ncid,ii-1);
     % modify a few names and/or variables
@@ -131,8 +139,6 @@ for ii = 1:nvars % Get data
     else
       adcp_realtime.(lower(name(7:end)))=transpose(data_tmp);
     end
-
-
   end
 end
 netcdf.close(ncid);
@@ -149,13 +155,32 @@ for n=1:length(names)
   end
 end
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+%%%%%%%%%
+% GPS
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+if ~isfield(glider,'log_gps_time')
+  gps.time = glider.log_gps_time;
+  gps.LL = glider.log_gps_lon+1i*glider.log_gps_lat;
 
+  % last GPS before the dive...
+  ig1 = find(gps.time<glider.time(1),1,'last');
+  % first GPS after the dive...
+  ig2 = find(gps.time>glider.time(end),1,'first');
+  glider.time0 = gps.time(ig1);
+  glider.time1 = gps.time(ig2);
+
+  % Distance from the last gps before the dive.
+  LL0 = gps.LL(ig1); % origin...
+  gps.XY = latlon2xy(gps.LL,LL0)*1e3; % m
+else
+  gps=[];
+end
+
+%%%%%%%%%
 % Check if we have CTD data.
 if ~isfield(glider,'ctd_time')
-  gps=[];
   adcp_realtime=[];
   return
 end
@@ -166,6 +191,7 @@ glider.time = glider.ctd_time;
 glider.dive = dive;
 
 %%%%%%%%%
+% GPS
 
 gps.time = glider.log_gps_time;
 gps.LL = glider.log_gps_lon+1i*glider.log_gps_lat;
@@ -194,7 +220,8 @@ glider.time1 = gps.time(ig2);
 LL0 = gps.LL(ig1); % origin...
 gps.XY = latlon2xy(gps.LL,LL0)*1e3; % m
 
-
+%%%%%%%%%
+% Flight model
 if strcmp(param.VEHICLE_MODEL,'gsm') || (~isfield(glider,'speed') && isfield(glider,'speed_gsm'))
   % glider.Wmod = glider.vert_speed_gsm/100;
   glider.model_wttw = glider.vert_speed_gsm/100;
@@ -230,11 +257,142 @@ W0 = [W0(1) ; 0.5*(W0(1:end-1)+W0(2:end)) ; W0(end)];
 glider.W0 = conv2(W0,ones(3,1)/3,'same');
 clear W0
 
-% glider.model_uttw, glider.model_vttw here is horizontal velocity of the glider relative to the water, in ENU coordinate
+% glider.model_uttw, glider.model_vttw here is horizontal velocity of the
+% glider relative to the water, in ENU coordinate, from the flight model. 
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Clean up the realtime ADCP data
 
 if ~isempty(adcp_realtime)
+
+  if ~isfield(adcp_realtime,'U')
+    adcp_realtime = [];
+    return
+  end
+
+  % adcp_realtime.coordinateSystem = 1; % XYZ
+  if ~isfield(adcp_realtime,'coordinatesystem')
+    adcp_realtime.coordinatesystem = 0; % Earth coordinates
+  end
+
+
+  %%%%%%%%%%%%%%%%%%%%%%
+
+  if adcp_realtime.coordinatesystem == 1 % real-time data in GLIDER COORDINATES
+    
+    if param.use_glider_compass == 1
+      % USE THE GLIDER heading, pitch, and roll instead of ADCP ones!
+      adcp_realtime.heading = course_interp(glider.eng_time,glider.eng_head+glider.magnetic_variation,adcp_realtime.time);
+      adcp_realtime.pitch = interp1(glider.eng_time,glider.eng_pitchAng, adcp_realtime.time);
+      adcp_realtime.roll = interp1(glider.eng_time,glider.eng_rollAng, adcp_realtime.time);
+    end
+
+    % Real-time data is in glider coordinate (rename)
+    adcp_realtime.Ux=adcp_realtime.U;  adcp_realtime=rmfield(adcp_realtime,'U');
+    adcp_realtime.Uy=adcp_realtime.V;  adcp_realtime=rmfield(adcp_realtime,'V');
+    adcp_realtime.Uz=adcp_realtime.W;  adcp_realtime=rmfield(adcp_realtime,'W');
+
+    % Transform in Earth coordinate
+    clear B
+    B.VelXYZ(:,:,1)=adcp_realtime.Ux;
+    B.VelXYZ(:,:,2)=adcp_realtime.Uy;
+    B.VelXYZ(:,:,3)=adcp_realtime.Uz;
+    B.Pitch = adcp_realtime.pitch;
+    B.Roll = adcp_realtime.roll;
+    B.Heading = adcp_realtime.heading;
+
+    for nn = 1:length(B.Pitch)
+      % heading, pitch and roll are the angles output in the data in degrees
+      hh = pi*(B.Heading(nn)-90)/180';
+      pp = pi*B.Pitch(nn)/180';
+      rr = pi*B.Roll(nn)/180';
+
+      xyz = [B.VelXYZ(:,nn,1)';...
+        B.VelXYZ(:,nn,2)';...
+        B.VelXYZ(:,nn,3)'];
+
+      % Make heading matrix
+      H = [cos(hh) sin(hh) 0; -sin(hh) cos(hh) 0; 0 0 1];
+
+      % Make tilt matrix
+      P = [cos(pp) -sin(pp)*sin(rr) -cos(rr)*sin(pp);...
+        0             cos(rr)          -sin(rr);  ...
+        sin(pp) sin(rr)*cos(pp)  cos(pp)*cos(rr)];
+
+      % Make resulting transformation matrix
+      xyz2enu = H*P;
+
+      ENU = xyz2enu * xyz;
+      B.VelENU(:,nn,1) = ENU(1,:)';
+      B.VelENU(:,nn,2) = ENU(2,:)';
+      B.VelENU(:,nn,3) = ENU(3,:)';
+    end
+
+    adcp_realtime.U = B.VelENU(:,:,1);
+    adcp_realtime.V = B.VelENU(:,:,2);
+    adcp_realtime.W = B.VelENU(:,:,3);
+
+    %%%%%
+
+  elseif adcp_realtime.coordinatesystem == 0 % real-time data in EARTH COORDINATES: coordinateSystem=0;
+
+      % if the real-time data was sent in Earth coordinates,
+      % we calculate the glider coordinates using the
+      % ADCP pitch and roll, which was used on the glider.
+
+      % Inverse transformation to get the velocities in instrument frame.
+      clear B
+      B.VelENU(:,:,1)=adcp_realtime.U;
+      B.VelENU(:,:,2)=adcp_realtime.V;
+      B.VelENU(:,:,3)=adcp_realtime.W;
+      B.Pitch = adcp_realtime.pitch;
+      B.Roll = adcp_realtime.roll;
+      B.Heading = adcp_realtime.heading; % this was done without the magnetic deviation - don't correct it yet! 
+
+      B.VelXYZ = B.VelENU*NaN;
+      for nn = 1:length(B.Pitch)
+        % heading, pitch and roll are the angles output in the data in degrees
+        hh = pi*(B.Heading(nn)-90)/180';
+        pp = pi*B.Pitch(nn)/180';
+        rr = pi*B.Roll(nn)/180';
+
+        ENU = [B.VelENU(:,nn,1)';...
+          B.VelENU(:,nn,2)';...
+          B.VelENU(:,nn,3)'];
+
+        % Make heading matrix
+        H = [cos(hh) sin(hh) 0; -sin(hh) cos(hh) 0; 0 0 1];
+
+        % Make tilt matrix
+        P = [cos(pp) -sin(pp)*sin(rr) -cos(rr)*sin(pp);...
+          0             cos(rr)          -sin(rr);  ...
+          sin(pp) sin(rr)*cos(pp)  cos(pp)*cos(rr)];
+
+        % Make resulting transformation matrix
+        xyz2enu = H*P;
+        xyz = xyz2enu\ENU; %inv(xyz2enu)*ENU;
+        B.VelXYZ(:,nn,1) = xyz(1,:)';
+        B.VelXYZ(:,nn,2) = xyz(2,:)';
+        B.VelXYZ(:,nn,3) = xyz(3,:)';
+      end
+      adcp_realtime.Ux = B.VelXYZ(:,:,1);
+      adcp_realtime.Uy = B.VelXYZ(:,:,2);
+      adcp_realtime.Uz = B.VelXYZ(:,:,3);
+
+
+      %%%%%%%%%%%%%%%%%%%%%%%%%%
+      % Real-time onboard processing does not include the magnetic declination
+      UU = (adcp_realtime.U+1i*adcp_realtime.V)*exp(-1i*pi*glider.magnetic_variation/180);
+      adcp_realtime.U=real(UU);
+      adcp_realtime.V=imag(UU); clear UU
+
+      % include the magnetic declination
+      adcp_realtime.heading=adcp_realtime.heading+glider.magnetic_variation; % NOW, correct it. 
+  end
+
+
+  %%%%%%%%%%%%%%%%%%%%%%
+
   if isfield(adcp_realtime,'U')
     % Tilt factor : the Z component of (0,0,1) vector transformed
     % AD2CP Tilt factor : Nortek ad2cp is optimized for pitch of 17.4 degrees
@@ -250,56 +408,7 @@ if ~isempty(adcp_realtime)
       adcp_realtime.range=double(adcp_raw.Range);
     else
       adcp_realtime.range = (1:size(adcp_realtime.U,1))'*adcp_realtime.cellsize/1000+adcp_realtime.blanking/100;
-    end
-
-    % Real-time onboard processing does not include the magnetic declination
-    UU = (adcp_realtime.U+1i*adcp_realtime.V)*exp(-1i*pi*glider.magnetic_variation/180);
-    adcp_realtime.U=real(UU);
-    adcp_realtime.V=imag(UU); clear UU
-
-
-    %%%%%%%%%%%%%
-    % Inverse transformation to get the velocities in instrument frame.
-    clear B
-    B.VelENU(:,:,1)=adcp_realtime.U;
-    B.VelENU(:,:,2)=adcp_realtime.V;
-    B.VelENU(:,:,3)=adcp_realtime.W;
-    B.Pitch = adcp_realtime.pitch;
-    B.Roll = adcp_realtime.roll;
-    B.Heading = adcp_realtime.heading;
-
-    B.VelXYZ = B.VelENU*NaN;
-
-    for nn = 1:length(B.Pitch)
-
-      % heading, pitch and roll are the angles output in the data in degrees
-      hh = pi*(B.Heading(nn)-90)/180';
-      pp = pi*B.Pitch(nn)/180';
-      rr = pi*B.Roll(nn)/180';
-
-      ENU = [B.VelENU(:,nn,1)';...
-        B.VelENU(:,nn,2)';...
-        B.VelENU(:,nn,3)'];
-
-      % Make heading matrix
-      H = [cos(hh) sin(hh) 0; -sin(hh) cos(hh) 0; 0 0 1];
-
-      % Make tilt matrix
-      P = [cos(pp) -sin(pp)*sin(rr) -cos(rr)*sin(pp);...
-        0             cos(rr)          -sin(rr);  ...
-        sin(pp) sin(rr)*cos(pp)  cos(pp)*cos(rr)];
-
-      % Make resulting transformation matrix
-      xyz2enu = H*P;
-      xyz = xyz2enu\ENU; %inv(xyz2enu)*ENU;
-      B.VelXYZ(:,nn,1) = xyz(1,:)';
-      B.VelXYZ(:,nn,2) = xyz(2,:)';
-      B.VelXYZ(:,nn,3) = xyz(3,:)';
-    end
-
-    adcp_realtime.Ux = B.VelXYZ(:,:,1);
-    adcp_realtime.Uy = B.VelXYZ(:,:,2);
-    adcp_realtime.Uz = B.VelXYZ(:,:,3);
+    end  
 
   else % if there is no velocity, erase the content...
 

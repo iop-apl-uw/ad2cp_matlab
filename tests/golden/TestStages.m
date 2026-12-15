@@ -45,7 +45,7 @@ classdef TestStages < Ad2cpTestCase
 
   properties (TestParameter)
     stage = {'realtime_files', 'realtime_clean', 'realtime_inverse', ...
-             'raw_nortek', 'raw_load', 'raw_clean', 'raw_inverse'}
+             'raw_nortek', 'raw_load', 'raw_clean', 'raw_inverse', 'processing'}
   end
 
   properties
@@ -100,7 +100,7 @@ classdef TestStages < Ad2cpTestCase
         t.double = t.single;  % stored as double, computed in single precision (the rotations): its last bit
       elseif strcmp(stage, 'realtime_inverse')
         t.double = struct('rtol', 1e-9, 'atol', 1e-9);       % solver rounding
-      elseif strcmp(stage, 'raw_inverse')
+      elseif any(strcmp(stage, {'raw_inverse', 'processing'}))
         t.double = struct('rtol', 1e-6, 'atol', 1e-6);       % single-precision input, carried through
       end
     end

@@ -66,6 +66,7 @@ param.WMAX_error = 0.05;
 % maximum relative velocity
 param.UMAX = 0.5;
 
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Inverse weights
 
@@ -82,10 +83,10 @@ param.UMAX = 0.5;
 % weights.W_deep_z0 = 500;    % Weight to make velocities below W_deep_z0 small.
 
 clear weights
-weights.W_MEAS = 1;        % 1 measurement weight: ~ 1/(0.05);
-weights.OCN_SMOOTH = 2; % 1 smoothness factors
-weights.VEH_SMOOTH = 1;    % 2 smoothness factors
+weights.W_MEAS = 1;         % 1 measurement weight: ~ 1/(0.05);
+weights.OCN_SMOOTH = 2;     % 1 smoothness factors
+weights.VEH_SMOOTH = 1;     % 2 smoothness factors
 weights.W_MODEL_DAC = 0;        % 2 vehicle model dac weight
 weights.W_DAC = 5;          % 4 Weight for the total barotropic constraint
 weights.W_SURFACE = 1;      % 5 Weight for surface constraint
-weights.W_OCN_DNUP = 10;     % 2 Weight for down and up ocean profile to be the same.
+weights.W_OCN_DNUP = 10;    % 2 Weight for down and up ocean profile to be the same.

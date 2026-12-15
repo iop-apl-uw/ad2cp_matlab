@@ -29,11 +29,13 @@ function dives = golden_dives()
 % golden_dives - the example dives the golden stage outputs are made from (make_goldens.m, TestStages.m)
 %
 % One row a dive: sg, mission, dive, {profiles, raw} directories under data_example, up-looking, max_z.
-% sg258_Shilshole_05Apr25 and sg196_RIOT_Mar26 have no raw data, so they have realtime stages only.
+% sg258_Shilshole_05Apr25 and the RIOT dives have no raw data, so they have realtime stages only; sg197_RIOT_Aug26's
+% realtime data comes in glider (XYZ) coordinates.
 dives = {
   219, 'SMODE1',            275, {'sg219_SMODE1/profiles', 'sg219_SMODE1/scicon'},                       1, 1000
   265, 'Shilshole_Jul24',     5, {'sg265_Shilshole_Jul24/profiles', 'sg265_Shilshole_Jul24/scicon'},     0, 1000
   258, 'Shilshole_05Apr25',   2, {'sg258_Shilshole_05Apr25/profiles', 'sg258_Shilshole_05Apr25/scicon'}, 1, 1000
   196, 'RIOT_Mar26',          9, {'sg196_RIOT_Mar26/profiles', 'sg196_RIOT_Mar26/scicon'},               1, 1000
+  197, 'RIOT_Aug26',          8, {'sg197_RIOT_Aug26/profiles', 'sg197_RIOT_Aug26/scicon'},               1, 1000
 };
 end

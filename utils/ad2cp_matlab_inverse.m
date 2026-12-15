@@ -42,7 +42,7 @@ end
 % want the same grid for all dives. 
 
 % initialize
-profile.z = transpose((0:param.dz:param.max_z)');
+profile.z = transpose((0:param.dz:param.max_z));
 profile.UVocn=zeros(length(profile.z),2)*NaN;
 profile.UVttw_solution=zeros(length(profile.z),2)*NaN;
 profile.UVttw_model=zeros(length(profile.z),2)*NaN;
@@ -52,8 +52,22 @@ profile.Wocn=zeros(length(profile.z),2)*NaN;
 profile.Wttw_solution=zeros(length(profile.z),2)*NaN;
 profile.Wttw_model=zeros(length(profile.z),2)*NaN;
 
+% Raw data. 
+profile.A=zeros(length(profile.z),2)*NaN; % acoustic intensity
+profile.SH_x=zeros(length(profile.z),2)*NaN; % averaged shear
+profile.SH_y=zeros(length(profile.z),2)*NaN; % averaged shear
+profile.UH_x=zeros(length(profile.z),2)*NaN; % averaged horizontal velocity (first 2 bins) in glider direction
+profile.UH_y=zeros(length(profile.z),2)*NaN; % averaged Uy (first 2 bins) during this estimate
+profile.SH_z=zeros(length(profile.z),2)*NaN; % vertical velocity shear 
+profile.W=zeros(length(profile.z),2)*NaN; % vertical velocity shear 
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+profile.pitch=zeros(length(profile.z),2)*NaN; % pitch of glider during this estimate
+profile.mean_heading=zeros(1,2)*NaN;  % averaged heading during this dive or climb. 
+
+% profile.SH_xx=zeros(length(profile.z),2)*NaN; % averaged shear
+
+
+%% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Make a new regular time grid, from the first to the last gps fixes, which
 % has the same time interval as most ADCP emsembles. 
 
@@ -80,6 +94,52 @@ D.time(in) = adcp.time; % now some of the times match, and others are close
 D.UV = nan(size(adcp.Z,1),length(D.time)); D.UV(:,in) = (adcp.U+1i*adcp.V);  % observed horizontal velocity (relative)
 D.W = nan(size(adcp.Z,1),length(D.time)); D.W(:,in) =  adcp.W;               % observed vertical velocity (relative)
 D.Z = nan(size(adcp.Z,1),length(D.time));D.Z(:,in) = adcp.Z;                 % depth of each observation
+D.heading = nan(1,length(D.time)); D.heading(:,in) =  adcp.heading;          % heading for each ping
+D.pitch = nan(1,length(D.time)); D.pitch(:,in) =  adcp.pitch;                % pitch for each ping
+
+D.A = nan(size(adcp.Z,1),length(D.time));
+if isfield(adcp,'A')
+  D.A(:,in) = adcp.A;    % acoustic intensity
+end
+
+% Earth-coordinate velocity oriented towards the glider
+theta = (90 - adcp.heading)*pi/180;
+UU = (adcp.U + 1i*adcp.V).*(ones(size(adcp.U,1),1)*exp(-1i*theta));
+
+% % horizontal velocity and shear in glider coordinates
+D.UH_x = nan(size(adcp.Z,1),length(D.time));
+D.UH_y = nan(size(adcp.Z,1),length(D.time));
+D.UH_x(:,in) = real(UU);
+D.UH_y(:,in) = imag(UU);
+
+% D.SH_x = nan(size(adcp.Z,1),length(D.time));
+% D.SH_y = nan(size(adcp.Z,1),length(D.time));
+% D.SH_z = nan(size(adcp.Z,1),length(D.time));
+% Sx = diff(real(UU),1,1)./diff(adcp.Z,1,1);
+% Sy = diff(imag(UU),1,1)./diff(adcp.Z,1,1);
+% Sz = diff(adcp.W,1,1)./diff(adcp.Z,1,1);
+% D.SH_x(:,in) = [Sx(1,:); 0.5*(Sx(1:end-1,:)+Sx(2:end,:)); Sx(end,:)];
+% D.SH_y(:,in) = [Sy(1,:); 0.5*(Sy(1:end-1,:)+Sy(2:end,:)); Sy(end,:)];
+% D.SH_z(:,in) = [Sz(1,:); 0.5*(Sz(1:end-1,:)+Sz(2:end,:)); Sz(end,:)];
+% clear Sx Sy Sz
+
+% Estimate the mean shear of that ensemble from a linear fit... 
+D.SH_x = nan(1,length(D.time));
+D.SH_y = nan(1,length(D.time));
+D.SH_z = nan(1,length(D.time));
+for k=1:size(UU,2)
+  index = 2:8;
+  ii = find(isfinite(real(UU(index,k))));
+  if length(ii)>3
+    P=polyfit(adcp.Z(index(ii),k), real(UU(index(ii),k)),1);
+    D.SH_x(1,in(k))=P(1);
+    P=polyfit(adcp.Z(index(ii),k), imag(UU(index(ii),k)),1);
+    D.SH_y(1,in(k))=P(1);
+    P=polyfit(adcp.Z(index(ii),k), adcp.W(index(ii),k),1);
+    D.SH_z(1,in(k))=P(1);
+  end
+end
+
 
 D.Z0(in) = adcp.Z0;   
 ii = find(isfinite(D.Z0));
@@ -102,7 +162,7 @@ D.UVttw_model(isnan(D.UVttw_model)) = 0;
 
 D.Wttw_model = interp1(glider.time, glider.model_wttw, D.time); % make sure the model is available at all times
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% prepare the inverse
 % the unknown state vector consists of U_ttw (one for each ping) and
 % U_ocean (on a regular vertical grid gz), down- and up-casts back-to-front
@@ -455,6 +515,7 @@ D.Wocn_solution = transpose(Ai0*Wocn(:));
 profile.UVocn(itmp,:) = UVocn(iiz,:);
 idn = find(D.upcast==0);
 iup = find(D.upcast==1);
+
 profile.UVttw_solution(itmp,1)=bindata(D.Z0(idn), D.UVttw_solution(idn),gz(iiz));
 profile.UVttw_solution(itmp,2)=bindata(D.Z0(iup), D.UVttw_solution(iup),gz(iiz));
 profile.UVttw_model(itmp,1)=bindata(D.Z0(idn), D.UVttw_model(idn),gz(iiz));
@@ -472,6 +533,64 @@ profile.Wttw_model(itmp,1)=bindata(D.Z0(idn), D.Wttw_model(idn),gz(iiz));
 profile.Wttw_model(itmp,2)=bindata(D.Z0(iup), D.Wttw_model(iup),gz(iiz));
 
 profile.Wocn(itmp,:) = Wocn(iiz,:);
+
+tmp_x = cos((90-D.heading)*pi/180);
+tmp_y = sin((90-D.heading)*pi/180);
+profile.mean_heading(1,1)=90-atan2(mean(tmp_y(idn),'omitnan'),mean(tmp_x(idn),'omitnan'))*180/pi;
+profile.mean_heading(1,2)=90-atan2(mean(tmp_y(iup),'omitnan'),mean(tmp_x(iup),'omitnan'))*180/pi;
+
+% Acoustic amplitude, and mean shear in glider coordinates. 
+tmp_z = D.Z(:,idn);
+tmp_A = D.A(:,idn);
+% tmp_Sx = D.SH_x(:,idn);
+% tmp_Sy = D.SH_y(:,idn);
+% tmp_Sz = D.SH_z(:,idn);
+profile.A(itmp,1)=bindata(tmp_z(:), tmp_A(:), gz(iiz));
+% profile.SH_x(itmp,1)=bindata(tmp_z(:), tmp_Sx(:), gz(iiz));
+% profile.SH_y(itmp,1)=bindata(tmp_z(:), tmp_Sy(:), gz(iiz));
+% profile.SH_z(itmp,1)=bindata(tmp_z(:), tmp_Sz(:), gz(iiz));
+
+tmp_z = D.Z(:,iup);
+tmp_A = D.A(:,iup);
+% tmp_Sx = D.SH_x(:,iup);
+% tmp_Sy = D.SH_y(:,iup);
+% tmp_Sz = D.SH_z(:,iup);
+profile.A(itmp,2)=bindata(tmp_z(:), tmp_A(:), gz(iiz));
+% profile.SH_x(itmp,2)=bindata(tmp_z(:), tmp_Sx(:), gz(iiz));
+% profile.SH_y(itmp,2)=bindata(tmp_z(:), tmp_Sy(:), gz(iiz));
+% profile.SH_z(itmp,2)=bindata(tmp_z(:), tmp_Sz(:), gz(iiz));
+
+bins_to_average = 2:3;
+tmp_z = mean(D.Z(bins_to_average,idn),1,'omitnan');
+tmp_Ux = mean(D.UH_x(bins_to_average,idn),1,'omitnan');
+tmp_Uy = mean(D.UH_y(bins_to_average,idn),1,'omitnan');
+profile.UH_x(itmp,1)=bindata(tmp_z(:), tmp_Ux(:), gz(iiz));
+profile.UH_y(itmp,1)=bindata(tmp_z(:), tmp_Uy(:), gz(iiz));
+tmp_z = mean(D.Z(bins_to_average,iup),1,'omitnan');
+tmp_Ux = mean(D.UH_x(bins_to_average,iup),1,'omitnan');
+tmp_Uy = mean(D.UH_y(bins_to_average,iup),1,'omitnan');
+profile.UH_x(itmp,2)=bindata(tmp_z(:), tmp_Ux(:), gz(iiz));
+profile.UH_y(itmp,2)=bindata(tmp_z(:), tmp_Uy(:), gz(iiz));
+
+tmp_z = mean(D.Z(bins_to_average,idn),1,'omitnan');
+tmp_W = mean(D.W(bins_to_average,idn),1,'omitnan');
+profile.W(itmp,1)=bindata(tmp_z(:), tmp_W(:), gz(iiz));
+tmp_z = mean(D.Z(bins_to_average,iup),1,'omitnan');
+tmp_W = mean(D.W(bins_to_average,iup),1,'omitnan');
+profile.W(itmp,2)=bindata(tmp_z(:), tmp_W(:), gz(iiz));
+
+profile.pitch(itmp,1)=bindata(D.Z0(idn), D.pitch(idn), gz(iiz));
+profile.pitch(itmp,2)=bindata(D.Z0(iup), D.pitch(iup), gz(iiz));
+
+profile.SH_x(itmp,1)=bindata(D.Z0(idn), D.SH_x(idn), gz(iiz));
+profile.SH_x(itmp,2)=bindata(D.Z0(iup), D.SH_x(iup), gz(iiz));
+profile.SH_y(itmp,1)=bindata(D.Z0(idn), D.SH_y(idn), gz(iiz));
+profile.SH_y(itmp,2)=bindata(D.Z0(iup), D.SH_y(iup), gz(iiz));
+profile.SH_z(itmp,1)=bindata(D.Z0(idn), D.SH_z(idn), gz(iiz));
+profile.SH_z(itmp,2)=bindata(D.Z0(iup), D.SH_z(iup), gz(iiz));
+
+clear tmp_z tmp_*
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -504,6 +623,20 @@ ad2cp_inv.profile_z = profile.z;
 ad2cp_inv.profile_uocn = real(profile.UVocn); % — ocean horizontal velocity vs depth
 ad2cp_inv.profile_vocn = imag(profile.UVocn);
 ad2cp_inv.profile_wocn = profile.Wocn;         % ocean vertical velocity vs depth
+
+ad2cp_inv.mean_heading = profile.mean_heading;         % mean heading for the profile
+
+ad2cp_inv.profile_A = profile.A;         % acoustic intensity
+ad2cp_inv.profile_SH_x = profile.SH_x;         % horizontal shear of measured total velocity in glider direction (x) 
+ad2cp_inv.profile_SH_y = profile.SH_y;         % horizontal shear of measured total velocity in glider direction (y) 
+ad2cp_inv.profile_SH_z = profile.SH_z;
+
+
+ad2cp_inv.profile_UH_x = profile.UH_x;         % closest Recorded ADCP horizontal velocity in glider direction (x) (first 2 bins)
+ad2cp_inv.profile_UH_y = profile.UH_y;         % closest Recorded ADCP horizontal velocity in glider direction (y) (first 2 bins)
+ad2cp_inv.profile_W = profile.W; 
+
+ad2cp_inv.profile_pitch = profile.pitch;    % 
 
 % Fixing zeros in north components (imag), instead of nan
 ad2cp_inv.glider_vttw(isnan(ad2cp_inv.glider_uttw))=NaN;

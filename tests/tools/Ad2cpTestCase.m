@@ -56,7 +56,7 @@ classdef (Abstract) Ad2cpTestCase < matlab.unittest.TestCase
     end
 
     function [inv_realtime, inv_raw] = process_dive(~, d, sg, mission, dive, up_looking)
-      % Runs one dive through ad2cp_matlab_processing, set up as SEAGLIDER_ADCP_PROCESSING.m does
+      % Runs one dive through ad2cp_matlab_processing, set up as SEAGLIDER_ADCP_PROCESSING_example.m does
       % (d holds profiles/ and scicon/)
       ad2cp_matlab_config; % param, weights
       param.sg = sg;
