@@ -28,7 +28,7 @@
 function[adcp_inv_realtime, adcp_inv_raw, glider, param]=ad2cp_matlab_processing(dive,param,weights)
 % Seaglider ADCP processing
 %
-% Luc Rainville, 2024
+% Luc Rainville, 2025
 %
 % Based on L-ADCP code (Visbeck et al. 2002 and coauthors), Spray glider
 % processing (Todd et al. 2012 and 2018), some work by Andrey Shcherbina
@@ -146,6 +146,8 @@ if ~isempty(adcp_raw)
     timeseries_adcp.Ux = mean(adcp_raw.Ux(iz,:),1,'omitnan');
     timeseries_adcp.Uy = mean(adcp_raw.Uy(iz,:),1,'omitnan');
     timeseries_adcp.Uz = mean(adcp_raw.Uz(iz,:),1,'omitnan');
+
+    timeseries_adcp.speed_ttw_solution = interp1(adcp_inv_raw.glider_time, sqrt(adcp_inv_raw.glider_uttw.^2+adcp_inv_raw.glider_vttw.^2+adcp_inv_raw.glider_wttw.^2),adcp_raw.time);
 
     adcp_inv_raw.timeseries_adcp=timeseries_adcp;
 

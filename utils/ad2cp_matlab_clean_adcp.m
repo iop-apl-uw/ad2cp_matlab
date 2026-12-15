@@ -43,7 +43,7 @@ if param.use_glider_pressure
 end
 
 % fix soundspeed
-if isfield(adcp,'Svel')
+if isfield(adcp,'Svel') && isfield(glider,'sound_velocity')
   ii = find(isfinite(glider.sound_velocity));
   Svel = interp1(glider.time(ii),glider.sound_velocity(ii),adcp.time); Svel(isnan(Svel))=median(Svel,'omitnan');
   adcp.U = adcp.U.*(Svel./adcp.Svel);

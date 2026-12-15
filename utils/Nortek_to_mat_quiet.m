@@ -147,11 +147,12 @@ end
 cs = mod(140 + sum(m.Data(ii+tt_([0:2:6])),2),256)-double(m.Data(ii+8)); % need to do it in double
 ibad = find(cs~=0);
 if length(ibad)>0,
-    fprintf('%d bad checksums\n \r',length(ibad));
+    fprintf('  %d bad checksums\n',length(ibad));
     fprintf(['   dive ',num2str(0,'%0.4i')])
     ii(ibad) = [];
 end
 if isempty(ii)
+  N=[];
     return;
 end
 % now, ii points to the start of all the ensembles

@@ -112,9 +112,19 @@ classdef TestDegenerateInputs < Ad2cpTestCase
     end
 
     function dao_without_records(tc)
-      % 10 kB or more with no sync byte: Nortek_to_mat_quiet returns without assigning N
+      % 10 kB or more with no sync byte: Nortek_to_mat_quiet returns without assigning N (2025b set N=[] on
+      % the bad-checksum return only, not this one)
       tc.set_dao(zeros(20000, 1, 'uint8'));
       tc.verifyError(@() tc.run_dive(), 'MATLAB:unassignedOutputs');
+    end
+
+    function dao_with_only_bad_checksums(tc)
+      % Record headers whose checksums all fail: no raw data, the realtime still processed (until 2025b,
+      % "Output argument N not assigned")
+      tc.set_dao(repmat(uint8([165 10 0 16 0 0 0 0 99 0])', 2000, 1));
+      [inv_realtime, inv_raw] = tc.run_dive();
+      tc.verifySize(inv_realtime.profile_uocn, [201 2]);
+      tc.verifyEmpty(inv_raw);
     end
 
     function dao_of_sync_bytes(tc)
@@ -141,13 +151,19 @@ classdef TestDegenerateInputs < Ad2cpTestCase
     end
 
     function no_flight_model(tc)
+      % No speed (the flight model): the gsm speeds are used instead (until 2025b, an error)
       tc.drop_variables({'speed'});
-      tc.verifyError(@() tc.run_dive(), 'MATLAB:nonExistentField');
+      [inv_realtime, inv_raw] = tc.run_dive();
+      tc.verifySize(inv_realtime.profile_uocn, [201 2]);
+      tc.verifySize(inv_raw.profile_uocn, [201 2]);
     end
 
     function no_sound_velocity(tc)
+      % No sound_velocity: the sound-speed correction is skipped (until 2025b, an error)
       tc.drop_variables({'sound_velocity'});
-      tc.verifyError(@() tc.run_dive(), 'MATLAB:nonExistentField');
+      [inv_realtime, inv_raw] = tc.run_dive();
+      tc.verifySize(inv_realtime.profile_uocn, [201 2]);
+      tc.verifySize(inv_raw.profile_uocn, [201 2]);
     end
 
     function no_gps(tc)

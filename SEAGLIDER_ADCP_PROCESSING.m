@@ -112,6 +112,13 @@ dives_to_do =275; % dive to process (leave empty for all dives in param.dir_prof
 % param.MISSION = 'Shilshole_05Apr25'; 
 % dives_to_do = [2];  % dive to process (leave empty for all dives in param.dir_profiles) 
 
+% dir_ADCP_data = '<your data dir>/Seaglider_ADCP/';
+% param.sg = 219;  
+% param.MISSION = 'SMODE2';
+% param.dir_profiles = [dir_ADCP_data,'sg',num2str(param.sg),'_',param.MISSION,'/profiles/'];
+% param.dir_data_adcp = [dir_ADCP_data,'sg',num2str(param.sg),'_',param.MISSION,'/scicon/'];
+% dives_to_do =97; % dive to process 
+
 
 % Vertical grid of the ADCP ocean solution
 param.max_z = 1000;
@@ -139,6 +146,8 @@ timeseries_adcp.time = [];
 timeseries_adcp.Ux = [];
 timeseries_adcp.Uy = [];
 timeseries_adcp.Uz = [];
+% Speed through the water, inverse solution. 
+timeseries_adcp.speed_ttw_solution = [];
 
 % Structure to save
 clear adcp_grid_raw adcp_grid_realtime
@@ -151,8 +160,8 @@ disp(' ')
 disp(glider_label)
 
 n_dive_raw=0;
-n_dive_realtime=0;
-fprintf('   dive 0000')
+  n_dive_realtime=0;
+  fprintf('   dive 0000')
 
 for dive = dives_to_do
 
@@ -200,6 +209,7 @@ for dive = dives_to_do
         timeseries_adcp.Ux = [timeseries_adcp.Ux adcp_inv_raw.timeseries_adcp.Ux];
         timeseries_adcp.Uy = [timeseries_adcp.Uy adcp_inv_raw.timeseries_adcp.Uy];
         timeseries_adcp.Uz = [timeseries_adcp.Uz adcp_inv_raw.timeseries_adcp.Uz];
+        timeseries_adcp.speed_ttw_solution = [timeseries_adcp.speed_ttw_solution adcp_inv_raw.timeseries_adcp.speed_ttw_solution];
       end
     end
     
