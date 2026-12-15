@@ -33,7 +33,8 @@ function results = run_tests(folder)
 %   results = run_tests(...)
 %
 % Writes tests/results/: results.xml (JUnit), coverage.xml (Cobertura) and coverage/index.html, for the
-% code in utils/ (the plotting excepted). Errors if a test fails, so "matlab -batch run_tests" exits non-zero.
+% code in utils/ (the plotting excepted). Errors if a test fails, or (a full run) if the line coverage is
+% below MIN_COVERAGE, so "matlab -batch run_tests" exits non-zero.
 import matlab.unittest.TestRunner
 import matlab.unittest.TestSuite
 import matlab.unittest.plugins.CodeCoveragePlugin
@@ -79,4 +80,16 @@ runner.addPlugin(CodeCoveragePlugin.forFile(fullfile(repo, 'utils', {code.name})
 results = runner.run(suite);
 disp(table(results));
 assertSuccess(results);
+
+% Line coverage of utils/ must not fall (a full run only - a subset covers less). 78% was the coverage when the
+% tests were written (2026-12); most of the rest is code the Seaglider processing doesn't reach (Nortek
+% burst/echo records, ad2cp_read_glider_data.m, which nothing calls).
+MIN_COVERAGE = 0.78;
+if nargin < 1
+  coverage = str2double(xmlread(fullfile(out_dir, 'coverage.xml')).getDocumentElement.getAttribute('line-rate'));
+  fprintf('Line coverage of utils/: %.1f%% (at least %.0f%%)\n', 100 * coverage, 100 * MIN_COVERAGE);
+  if coverage < MIN_COVERAGE
+    error('run_tests:coverage', 'Line coverage %.1f%% is below %.0f%%', 100 * coverage, 100 * MIN_COVERAGE);
+  end
+end
 end
