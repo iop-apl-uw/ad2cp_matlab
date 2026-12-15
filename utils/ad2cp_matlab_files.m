@@ -168,6 +168,19 @@ glider.dive = dive;
 gps.time = glider.log_gps_time;
 gps.LL = glider.log_gps_lon+1i*glider.log_gps_lat;
 
+% One more GPS fix from the next dive (if its file is there): its GPS2, the last fix before it dives, so the
+% surface drift after this dive is in the constraints. As ad2cp_read_glider_data.m did up to 2024b (dropping it
+% after that was a bug), in seconds (gps.time) instead of datenum.
+fn_g1 = sprintf('p%d%04d.nc',param.sg,dive+1);
+if exist([param.dir_profiles, fn_g1],'file')
+  G1 = read_netcdf([param.dir_profiles, fn_g1],{'log_gps_lon','log_gps_lat','log_gps_time'});
+  if ~isempty(G1)
+    ige = 2; % extra GPS fixe(s)
+    gps.LL = [gps.LL;G1.log_gps_lon(ige)+1i*G1.log_gps_lat(ige)];
+    gps.time = [gps.time;G1.log_gps_time(ige)];
+  end
+end
+
 % last GPS before the dive...
 ig1 = find(gps.time<glider.time(1),1,'last');
 % first GPS after the dive...
