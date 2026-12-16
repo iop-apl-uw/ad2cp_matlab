@@ -100,8 +100,12 @@ classdef TestStages < Ad2cpTestCase
         t.double = t.single;  % stored as double, computed in single precision (the rotations): its last bit
       elseif strcmp(stage, 'realtime_inverse')
         t.double = struct('rtol', 1e-9, 'atol', 1e-9);       % solver rounding
-      elseif any(strcmp(stage, {'raw_inverse', 'processing'}))
+      elseif strcmp(stage, 'raw_inverse')
         t.double = struct('rtol', 1e-6, 'atol', 1e-6);       % single-precision input, carried through
+      elseif strcmp(stage, 'processing')
+        % As raw_inverse, but the track over ground (m) sums those velocities over the dive from 0 at its start,
+        % so near the origin only atol applies: 1 mm (CI on x86_64 differed by 8e-6 m)
+        t.double = struct('rtol', 1e-6, 'atol', 1e-3);
       end
     end
 
