@@ -82,9 +82,10 @@ disp(table(results));
 assertSuccess(results);
 
 % Line coverage of utils/ must not fall (a full run only - a subset covers less). 78% was the coverage when the
-% tests were written (2026-12); most of the rest is code the Seaglider processing doesn't reach (Nortek
-% burst/echo records, ad2cp_read_glider_data.m, which nothing calls).
-MIN_COVERAGE = 0.78;
+% tests were written (2026-12), 84% once ad2cp_matlab_read_dao.m replaced Nortek_to_mat_quiet.m (whose Nortek
+% burst/echo decoding the Seaglider processing never reached); most of the rest is ad2cp_read_glider_data.m,
+% which nothing calls, and the plotting.
+MIN_COVERAGE = 0.84;
 if nargin < 1
   coverage = str2double(xmlread(fullfile(out_dir, 'coverage.xml')).getDocumentElement.getAttribute('line-rate'));
   fprintf('Line coverage of utils/: %.1f%% (at least %.0f%%)\n', 100 * coverage, 100 * MIN_COVERAGE);

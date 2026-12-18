@@ -102,7 +102,7 @@ end
 if ~isempty(fn_a)
   nortek = struct();
   for k = 1:length(fn_a)
-    N = Nortek_to_mat_quiet(fn_a{k});
+    N = ad2cp_matlab_read_dao(fn_a{k});
     if ~iscell(N)
       N = {N};
     end

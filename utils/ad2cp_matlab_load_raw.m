@@ -61,7 +61,7 @@ for k=1:length(fn_a)
     if D.bytes <1d4
       continue
     end
-    N = Nortek_to_mat_quiet(fn_a{k});
+    N = ad2cp_matlab_read_dao(fn_a{k});
   end
   
   if ~iscell(N)

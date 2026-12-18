@@ -112,10 +112,12 @@ classdef TestDegenerateInputs < Ad2cpTestCase
     end
 
     function dao_without_records(tc)
-      % 10 kB or more with no sync byte: Nortek_to_mat_quiet returns without assigning N (2025b set N=[] on
-      % the bad-checksum return only, not this one)
+      % 10 kB or more with no sync byte: no raw data, the realtime still processed (until ad2cp_matlab_read_dao,
+      % "Output argument N not assigned")
       tc.set_dao(zeros(20000, 1, 'uint8'));
-      tc.verifyError(@() tc.run_dive(), 'MATLAB:unassignedOutputs');
+      [inv_realtime, inv_raw] = tc.run_dive();
+      tc.verifySize(inv_realtime.profile_uocn, [201 2]);
+      tc.verifyEmpty(inv_raw);
     end
 
     function dao_with_only_bad_checksums(tc)
@@ -128,9 +130,12 @@ classdef TestDegenerateInputs < Ad2cpTestCase
     end
 
     function dao_of_sync_bytes(tc)
-      % Every byte a sync byte (0xA5): the header read runs past the end of the file
+      % Every byte a sync byte (0xA5): no record header, so no raw data (until ad2cp_matlab_read_dao, the
+      % header read ran past the end of the file)
       tc.set_dao(repmat(uint8(165), 20000, 1));
-      tc.verifyError(@() tc.run_dive(), 'MATLAB:badsubscript');
+      [inv_realtime, inv_raw] = tc.run_dive();
+      tc.verifySize(inv_realtime.profile_uocn, [201 2]);
+      tc.verifyEmpty(inv_raw);
     end
 
     % The dive's netCDF file
